@@ -1,0 +1,66 @@
+from telethon.sync import TelegramClient
+from telethon.tl.functions.channels import GetParticipantsRequest
+from telethon.tl.types import ChannelParticipantsSearch
+import time
+
+# 🔐 Thông tin tài khoản Telegram của bạn
+api_id = 27118653
+api_hash = 'df18dd067e03aedaa42296c0a9ec24d3'
+phone_number = '+84902392631'
+
+# 🆔 Danh sách các GROUP_ID
+GROUP_IDS = [-1002078754925, -1002078754926, -1002078754927]  # Thêm các nhóm vào đây
+
+# ✅ ID người dùng cần kích ra khỏi nhóm
+TARGET_USER_ID = 1767769751
+
+# ⚙️ Tạo session Telethon
+client = TelegramClient('session_cleaner', api_id, api_hash)
+
+def kick_user_from_group(entity, user_id):
+    try:
+        client.kick_participant(entity, user_id)
+        print(f"❌ Đã kick user ID {user_id} khỏi nhóm: {entity.title}")
+        time.sleep(1)
+    except Exception as e:
+        print(f"⚠️ Không thể kick user ID {user_id} khỏi nhóm {entity.title}: {e}")
+
+def main():
+    client.start(phone_number)
+    print("✅ Đăng nhập Telegram thành công")
+
+    for group_id in GROUP_IDS:
+        entity = client.get_entity(group_id)
+        offset = 0
+        limit = 500
+        all_participants = []
+
+        print(f"📥 Đang lấy danh sách thành viên nhóm: {entity.title} ({group_id})...")
+
+        while True:
+            participants = client(GetParticipantsRequest(
+                channel=entity,
+                filter=ChannelParticipantsSearch(''),
+                offset=offset,
+                limit=limit,
+                hash=0
+            ))
+            if not participants.users:
+                break
+            all_participants.extend(participants.users)
+            offset += len(participants.users)
+
+        print(f"🔍 Tổng số thành viên nhóm {entity.title}: {len(all_participants)}")
+
+        for user in all_participants:
+            # Kiểm tra nếu là người cần kích
+            if user.id == TARGET_USER_ID:
+                print(f"🚨 Tìm thấy user {user.first_name} (@{user.username}) - {user.id} trong nhóm: {entity.title}")
+                kick_user_from_group(entity, user.id)
+                break  # Chỉ cần kick 1 lần, không cần tiếp tục kiểm tra các thành viên khác
+
+    print("🏁 Hoàn tất!")
+
+if __name__ == '__main__':
+    with client:
+        main()
